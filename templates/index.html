@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Event Attendance Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #2d3748 0%, #4a5568 100%);
+      color: #fff;
+      padding: 2rem 2.5rem;
+    }
+    header h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
+    header p { margin-top: .4rem; color: #a0aec0; font-size: .95rem; }
+
+    main { max-width: 1100px; margin: 2rem auto; padding: 0 1.5rem; }
+
+    /* ── Upload card ── */
+    .upload-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+      padding: 2rem;
+      margin-bottom: 2rem;
+    }
+    .upload-card h2 { font-size: 1.1rem; font-weight: 600; margin-bottom: 1.25rem; color: #2d3748; }
+
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 600px) { .upload-grid { grid-template-columns: 1fr; } }
+
+    .file-box {
+      border: 2px dashed #cbd5e0;
+      border-radius: 10px;
+      padding: 1.5rem 1.25rem;
+      text-align: center;
+      transition: border-color .2s, background .2s;
+      cursor: pointer;
+      position: relative;
+    }
+    .file-box:hover, .file-box.active { border-color: #667eea; background: #eef2ff; }
+    .file-box input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .file-box .icon { font-size: 2rem; margin-bottom: .6rem; }
+    .file-box .label { font-weight: 600; font-size: .95rem; color: #2d3748; }
+    .file-box .desc { font-size: .82rem; color: #718096; margin-top: .3rem; }
+    .file-box .filename {
+      margin-top: .6rem; font-size: .82rem; color: #667eea; font-weight: 500;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .btn-compare {
+      margin-top: 1.5rem;
+      display: inline-flex; align-items: center; gap: .5rem;
+      background: #667eea; color: #fff;
+      border: none; border-radius: 8px;
+      padding: .75rem 2rem; font-size: 1rem; font-weight: 600;
+      cursor: pointer; transition: background .2s, transform .1s;
+    }
+    .btn-compare:hover { background: #5a67d8; }
+    .btn-compare:active { transform: scale(.98); }
+    .btn-compare:disabled { background: #a0aec0; cursor: not-allowed; }
+
+    .error-banner {
+      margin-top: 1rem;
+      background: #fff5f5; border: 1px solid #fc8181;
+      color: #c53030; border-radius: 8px; padding: .75rem 1rem;
+      font-size: .9rem; display: none;
+    }
+
+    /* ── Summary cards ── */
+    #results { display: none; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .stat-card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07);
+      padding: 1.25rem 1rem;
+      text-align: center;
+    }
+    .stat-card .num { font-size: 2rem; font-weight: 700; }
+    .stat-card .lbl { font-size: .78rem; color: #718096; margin-top: .3rem; text-transform: uppercase; letter-spacing: .04em; }
+
+    .c-blue   .num { color: #3b82f6; }
+    .c-green  .num { color: #10b981; }
+    .c-yellow .num { color: #f59e0b; }
+    .c-red    .num { color: #ef4444; }
+    .c-purple .num { color: #8b5cf6; }
+
+    /* ── Tabs ── */
+    .tabs-card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+      overflow: hidden;
+    }
+    .tab-buttons {
+      display: flex;
+      border-bottom: 1px solid #e2e8f0;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      flex: 1; min-width: 180px;
+      padding: 1rem 1.25rem;
+      background: none; border: none;
+      font-size: .88rem; font-weight: 600; color: #718096;
+      cursor: pointer; border-bottom: 3px solid transparent;
+      transition: color .15s, border-color .15s;
+      white-space: nowrap;
+    }
+    .tab-btn:hover { color: #2d3748; }
+    .tab-btn.active { color: #667eea; border-bottom-color: #667eea; }
+    .tab-btn .badge {
+      display: inline-block; margin-left: .4rem;
+      background: #edf2f7; color: #4a5568;
+      border-radius: 9999px; font-size: .72rem; padding: .1rem .45rem;
+    }
+    .tab-btn.active .badge { background: #eef2ff; color: #667eea; }
+
+    .tab-panel { display: none; padding: 1.5rem; }
+    .tab-panel.active { display: block; }
+
+    .panel-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 1rem; flex-wrap: wrap; gap: .75rem;
+    }
+    .panel-header h3 { font-size: 1rem; font-weight: 600; }
+
+    .btn-download {
+      display: inline-flex; align-items: center; gap: .4rem;
+      background: #ebf8ff; color: #2b6cb0;
+      border: 1px solid #bee3f8; border-radius: 7px;
+      padding: .45rem .9rem; font-size: .84rem; font-weight: 600;
+      text-decoration: none; cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-download:hover { background: #bee3f8; }
+
+    /* ── Table ── */
+    .table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid #e2e8f0; }
+    table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+    thead { background: #f7fafc; }
+    th {
+      padding: .75rem 1rem; text-align: left;
+      font-size: .75rem; font-weight: 700; color: #4a5568;
+      text-transform: uppercase; letter-spacing: .05em;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    td { padding: .7rem 1rem; border-bottom: 1px solid #f0f4f8; color: #2d3748; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f7fafc; }
+    .empty-row td { text-align: center; color: #a0aec0; padding: 2rem; }
+
+    /* spinner */
+    .spinner {
+      display: inline-block; width: 18px; height: 18px;
+      border: 3px solid rgba(255,255,255,.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>&#128197; Event Attendance Tracker</h1>
+  <p>Compare ClickMeeting registrations vs. actual attendees</p>
+</header>
+
+<main>
+
+  <!-- Upload Card -->
+  <div class="upload-card">
+    <h2>Upload CSV Files</h2>
+    <div class="upload-grid">
+
+      <div class="file-box" id="box-reg">
+        <input type="file" id="file-reg" accept=".csv" />
+        <div class="icon">&#128221;</div>
+        <div class="label">Registered CSV</div>
+        <div class="desc">People who <strong>registered</strong> for the event</div>
+        <div class="filename" id="name-reg">No file chosen</div>
+      </div>
+
+      <div class="file-box" id="box-par">
+        <input type="file" id="file-par" accept=".csv" />
+        <div class="icon">&#127891;</div>
+        <div class="label">Participants CSV</div>
+        <div class="desc">People who <strong>joined</strong> the ClickMeeting event</div>
+        <div class="filename" id="name-par">No file chosen</div>
+      </div>
+
+    </div>
+
+    <button class="btn-compare" id="btn-compare" disabled>
+      Compare Files
+    </button>
+    <div class="error-banner" id="error-banner"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+
+    <div class="summary-grid">
+      <div class="stat-card c-blue">
+        <div class="num" id="s-registered">0</div>
+        <div class="lbl">Total Registered</div>
+      </div>
+      <div class="stat-card c-purple">
+        <div class="num" id="s-participants">0</div>
+        <div class="lbl">Total Joined (ClickMeeting)</div>
+      </div>
+      <div class="stat-card c-green">
+        <div class="num" id="s-both">0</div>
+        <div class="lbl">Registered &amp; Attended</div>
+      </div>
+      <div class="stat-card c-yellow">
+        <div class="num" id="s-reg-not-att">0</div>
+        <div class="lbl">Registered, Did Not Attend</div>
+      </div>
+      <div class="stat-card c-red">
+        <div class="num" id="s-att-not-reg">0</div>
+        <div class="lbl">Attended, Not Registered</div>
+      </div>
+    </div>
+
+    <div class="tabs-card">
+      <div class="tab-buttons">
+        <button class="tab-btn active" data-tab="attended-registered">
+          ✅ Registered &amp; Attended <span class="badge" id="b-both">0</span>
+        </button>
+        <button class="tab-btn" data-tab="registered-not-attended">
+          ⏭️ Registered, No-Show <span class="badge" id="b-rna">0</span>
+        </button>
+        <button class="tab-btn" data-tab="attended-not-registered">
+          ⚠️ Attended, Unregistered <span class="badge" id="b-anr">0</span>
+        </button>
+      </div>
+
+      <div class="tab-panel active" id="tab-attended-registered">
+        <div class="panel-header">
+          <h3>Registered AND attended the event</h3>
+          <a class="btn-download" href="/download/attended_registered" id="dl-both">&#11123; Download CSV</a>
+        </div>
+        <div class="table-wrap"><table id="tbl-both"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <div class="tab-panel" id="tab-registered-not-attended">
+        <div class="panel-header">
+          <h3>Registered but did NOT attend</h3>
+          <a class="btn-download" href="/download/registered_not_attended" id="dl-rna">&#11123; Download CSV</a>
+        </div>
+        <div class="table-wrap"><table id="tbl-rna"><thead></thead><tbody></tbody></table></div>
+      </div>
+
+      <div class="tab-panel" id="tab-attended-not-registered">
+        <div class="panel-header">
+          <h3>Attended via ClickMeeting but were NOT registered</h3>
+          <a class="btn-download" href="/download/attended_not_registered" id="dl-anr">&#11123; Download CSV</a>
+        </div>
+        <div class="table-wrap"><table id="tbl-anr"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+  const fileReg = document.getElementById("file-reg");
+  const filePar = document.getElementById("file-par");
+  const nameReg = document.getElementById("name-reg");
+  const namePar = document.getElementById("name-par");
+  const btnCompare = document.getElementById("btn-compare");
+  const errorBanner = document.getElementById("error-banner");
+  const results = document.getElementById("results");
+
+  function updateBtn() {
+    btnCompare.disabled = !(fileReg.files.length && filePar.files.length);
+  }
+
+  function onFileChange(input, nameEl, boxEl) {
+    input.addEventListener("change", () => {
+      nameEl.textContent = input.files[0] ? input.files[0].name : "No file chosen";
+      boxEl.classList.toggle("active", !!input.files[0]);
+      updateBtn();
+    });
+  }
+
+  onFileChange(fileReg, nameReg, document.getElementById("box-reg"));
+  onFileChange(filePar, namePar, document.getElementById("box-par"));
+
+  // ── Tab switching ──
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // ── Build table ──
+  function buildTable(tableId, data) {
+    const tbl = document.getElementById(tableId);
+    const thead = tbl.querySelector("thead");
+    const tbody = tbl.querySelector("tbody");
+    thead.innerHTML = "";
+    tbody.innerHTML = "";
+
+    if (!data.rows.length) {
+      const tr = document.createElement("tr");
+      tr.className = "empty-row";
+      const td = document.createElement("td");
+      td.colSpan = data.columns.length || 1;
+      td.textContent = "No records in this group.";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    const hr = document.createElement("tr");
+    data.columns.forEach(col => {
+      const th = document.createElement("th");
+      th.textContent = col;
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr);
+
+    data.rows.forEach(row => {
+      const tr = document.createElement("tr");
+      row.forEach(cell => {
+        const td = document.createElement("td");
+        td.textContent = cell;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ── Compare ──
+  btnCompare.addEventListener("click", async () => {
+    errorBanner.style.display = "none";
+    btnCompare.innerHTML = '<span class="spinner"></span> Comparing…';
+    btnCompare.disabled = true;
+
+    const form = new FormData();
+    form.append("registered", fileReg.files[0]);
+    form.append("participants", filePar.files[0]);
+
+    try {
+      const res = await fetch("/compare", { method: "POST", body: form });
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "An error occurred.");
+      }
+
+      const s = data.summary;
+      document.getElementById("s-registered").textContent  = s.total_registered;
+      document.getElementById("s-participants").textContent = s.total_participants;
+      document.getElementById("s-both").textContent         = s.attended_registered;
+      document.getElementById("s-reg-not-att").textContent  = s.registered_not_attended;
+      document.getElementById("s-att-not-reg").textContent  = s.attended_not_registered;
+
+      document.getElementById("b-both").textContent = s.attended_registered;
+      document.getElementById("b-rna").textContent  = s.registered_not_attended;
+      document.getElementById("b-anr").textContent  = s.attended_not_registered;
+
+      buildTable("tbl-both", data.tables.attended_registered);
+      buildTable("tbl-rna",  data.tables.registered_not_attended);
+      buildTable("tbl-anr",  data.tables.attended_not_registered);
+
+      results.style.display = "block";
+      results.scrollIntoView({ behavior: "smooth" });
+
+    } catch (err) {
+      errorBanner.textContent = err.message;
+      errorBanner.style.display = "block";
+    } finally {
+      btnCompare.textContent = "Compare Files";
+      btnCompare.disabled = false;
+    }
+  });
+</script>
+
+</body>
+</html>
